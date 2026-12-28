@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Kh;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -13,10 +12,31 @@ class KhSeeder extends Seeder
      */
     public function run(): void
     {
-        $missingRecords = max(0, 100 - DB::table('khs')->count());
+        $existingNims = array_flip(DB::table('khs')->pluck('nim')->all());
+        $seq = 1;
+        $batch = [];
 
-        if ($missingRecords > 0) {
-            DB::table('khs')->insert(Kh::factory()->count($missingRecords)->raw());
+        foreach (DB::table('mahasiswa')->orderBy('nim')->cursor() as $mhs) {
+            if (isset($existingNims[$mhs->nim])) {
+                continue;
+            }
+
+            $batch[] = [
+                'id_khs' => sprintf('KHS%08d', $seq++),
+                'nim' => $mhs->nim,
+                'semester' => random_int(1, 8),
+                'ips' => number_format(random_int(250, 400) / 100, 2, '.', ''),
+                'total_sks' => random_int(18, 24),
+            ];
+
+            if (count($batch) >= 2000) {
+                DB::table('khs')->insertOrIgnore($batch);
+                $batch = [];
+            }
+        }
+
+        if ($batch !== []) {
+            DB::table('khs')->insertOrIgnore($batch);
         }
     }
 }

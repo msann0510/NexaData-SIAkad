@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Kr;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -13,10 +12,38 @@ class KrSeeder extends Seeder
      */
     public function run(): void
     {
-        $missingRecords = max(0, 100 - DB::table('krs')->count());
+        $kelasIds = DB::table('kelas')->pluck('id_kelas')->all();
+        if ($kelasIds === []) {
+            return;
+        }
 
-        if ($missingRecords > 0) {
-            DB::table('krs')->insert(Kr::factory()->count($missingRecords)->raw());
+        $existingNims = array_flip(DB::table('krs')->pluck('nim')->all());
+        $statuses = ['Disetujui', 'Menunggu', 'Ditolak'];
+        $seq = 1;
+        $batch = [];
+
+        foreach (DB::table('mahasiswa')->orderBy('nim')->cursor() as $mhs) {
+            if (isset($existingNims[$mhs->nim])) {
+                continue;
+            }
+
+            $batch[] = [
+                'id_krs' => sprintf('KRS%08d', $seq++),
+                'nim' => $mhs->nim,
+                'id_kelas' => $kelasIds[array_rand($kelasIds)],
+                'semester' => random_int(1, 8),
+                'tanggal_krs' => now()->subDays(random_int(0, 730))->format('Y-m-d'),
+                'status_krs' => $statuses[array_rand($statuses)],
+            ];
+
+            if (count($batch) >= 2000) {
+                DB::table('krs')->insertOrIgnore($batch);
+                $batch = [];
+            }
+        }
+
+        if ($batch !== []) {
+            DB::table('krs')->insertOrIgnore($batch);
         }
     }
 }

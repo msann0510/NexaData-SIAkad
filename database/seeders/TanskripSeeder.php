@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Models\Tanskrip;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 
@@ -13,10 +12,31 @@ class TanskripSeeder extends Seeder
      */
     public function run(): void
     {
-        $missingRecords = max(0, 100 - DB::table('tanskrip')->count());
+        $existingNims = array_flip(DB::table('tanskrip')->pluck('nim')->all());
+        $seq = 1;
+        $batch = [];
 
-        if ($missingRecords > 0) {
-            DB::table('tanskrip')->insert(Tanskrip::factory()->count($missingRecords)->raw());
+        foreach (DB::table('mahasiswa')->orderBy('nim')->cursor() as $mhs) {
+            if (isset($existingNims[$mhs->nim])) {
+                continue;
+            }
+
+            $batch[] = [
+                'id_transkrip' => sprintf('TRS%08d', $seq++),
+                'nim' => $mhs->nim,
+                'ipk' => number_format(random_int(260, 400) / 100, 2, '.', ''),
+                'total_sks_lulus' => random_int(20, 144),
+                'tanggal_cetak' => now()->subDays(random_int(0, 730))->format('Y-m-d'),
+            ];
+
+            if (count($batch) >= 2000) {
+                DB::table('tanskrip')->insertOrIgnore($batch);
+                $batch = [];
+            }
+        }
+
+        if ($batch !== []) {
+            DB::table('tanskrip')->insertOrIgnore($batch);
         }
     }
 }
